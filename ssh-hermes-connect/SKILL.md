@@ -44,6 +44,13 @@ ssh_execute connectionId="hermes" command="hostname && whoami"
 
 确认输出显示远程主机名和 `root` 用户。
 
+### 用户上下文说明
+
+> **重要**：远程主机上的 Hermes 配置在 `admin` 用户下，而非 `root`。
+> - `/root/.hermes/` — 无 `.env` 文件（不可直接推理）
+> - `/home/admin/.hermes/` — 包含 `.env`（含 API key）和完整 `config.yaml`
+> - 所有涉及 Hermes AI 推理的命令需通过 `su - admin -c` 执行
+
 ### 保持会话
 
 - SSH 连接在整个 Claude Code 会话期间保持
@@ -73,11 +80,31 @@ ssh_execute connectionId="hermes" command="hostname && whoami"
 
 ### 与 Hermes 通信
 
-根据探查结果选择交互方式：
-- **CLI 程序**：`ssh_execute connectionId="hermes" command="hermes <args>"`
-- **systemd 服务**：`ssh_execute connectionId="hermes" command="journalctl -u hermes --no-pager -n 50"`
-- **Docker 容器**：`ssh_execute connectionId="hermes" command="docker exec <container> hermes <args>"`
-- **API 服务**：`ssh_execute connectionId="hermes" command="curl http://localhost:<port>/<endpoint>"`
+Hermes 配置在 `admin` 用户下，所有 CLI 命令需通过 `su - admin -c` 执行：
+
+1. **检查 Hermes 版本与状态**：
+   ```
+   ssh_execute connectionId="hermes" command="su - admin -c 'hermes --version'"
+   ```
+
+2. **运行 Hermes 推理**（AI 对话）：
+   ```
+   ssh_execute connectionId="hermes" command="su - admin -c 'cd /home/admin && hermes chat -q \"你的问题\" -Q'"
+   ```
+
+3. **查看 Hermes 系统服务状态**：
+   ```
+   ssh_execute connectionId="hermes" command="systemctl status hermes-dashboard --no-pager -n 10"
+   ```
+
+4. **查看 Hermes 日志**：
+   ```
+   ssh_execute connectionId="hermes" command="journalctl -u hermes-dashboard --no-pager -n 30"
+   ```
+
+5. **访问 Hermes Dashboard**（Web UI）：
+   http://47.104.159.142:9119
+   用户名：`admin`，密码：见 `/home/admin/.hermes/.env`
 
 ## 工作流
 
@@ -93,6 +120,9 @@ ssh_execute connectionId="hermes" command="hostname && whoami"
         └── ssh_execute("hostname") 验证
     ↓
 探查 Hermes 状态并报告给用户
+    ├── which hermes → /usr/local/bin/hermes
+    ├── systemctl list-units | grep hermes → 3 services active
+    └── 注意：Hermes 配置在 admin 用户下（非 root）
     ↓
 进入远程操作模式：后续对话默认通过 SSH 执行
 ```
